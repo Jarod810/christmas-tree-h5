@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Merry Christmas</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top, #25344a 0%, #050812 55%, #020308 100%);
+      color: #fff;
+    }
+
+    /* 全屏雪花画布 */
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .inner {
+      max-width: 420px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* 3D 感圣诞树区域 */
+    .tree-wrapper {
+      position: relative;
+      width: 190px;
+      height: 280px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 800px;
+    }
+
+    .tree-3d {
+      position: relative;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      animation: treeFloat 4s ease-in-out infinite alternate;
+    }
+
+    /* 三层树枝，带高光 & 阴影的渐变，让它有体积感 */
+    .layer {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 90px solid transparent;
+      border-right: 90px solid transparent;
+      border-bottom: 120px solid transparent;
+      transform-origin: center bottom;
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,0.8));
+    }
+
+    .layer.layer1 {
+      top: -150px;
+      border-bottom: 120px solid;
+      border-image: linear-gradient(
+        to bottom,
+        #1cff87 0%,
+        #0dd866 25%,
+        #0a8c3b 70%,
+        #053f1b 100%
+      ) 1;
+      transform: translateX(-50%) rotateX(12deg);
+    }
+
+    .layer.layer2 {
+      top: -90px;
+      border-bottom: 120px solid;
+      border-image: linear-gradient(
+        to bottom,
+        #16f07a 0%,
+        #0abf54 25%,
+        #087536 70%,
+        #043018 100%
+      ) 1;
+      transform: translateX(-50%) rotateX(18deg);
+    }
+
+    .layer.layer3 {
+      top: -30px;
+      border-bottom: 120px solid;
+      border-image: linear-gradient(
+        to bottom,
+        #12de6d 0%,
+        #09a949 25%,
+        #06652c 70%,
+        #032414 100%
+      ) 1;
+      transform: translateX(-50%) rotateX(22deg);
+    }
+
+    /* 中间加一个“立体主干” */
+    .tree-core {
+      position: absolute;
+      left: 50%;
+      bottom: 30px;
+      transform: translateX(-50%);
+      width: 26px;
+      height: 120px;
+      background: linear-gradient(135deg, #1a4b27, #07190f);
+      border-radius: 14px;
+      box-shadow:
+        0 0 30px rgba(0,0,0,0.9),
+        0 0 20px rgba(10,80,40,0.8);
+    }
+
+    /* 树干（露出的木头部分） */
+    .trunk {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 36px;
+      height: 40px;
+      background: linear-gradient(135deg, #5a3415, #2b1708);
+      border-radius: 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.9);
+    }
+
+    /* 顶部星星，加一点光晕 */
+    .star {
+      position: absolute;
+      top: -175px;
+      left: 50%;
+      transform: translateX(-50%) rotate(15deg);
+      width: 42px;
+      height: 42px;
+      background: radial-gradient(circle, #fff6c4 0%, #ffd86b 35%, #ffb100 60%, rgba(255,190,0,0) 70%);
+      clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 56%, 79% 91%, 50% 70%, 21% 91%, 32% 56%, 2% 35%, 39% 35%);
+      box-shadow:
+        0 0 16px rgba(255,240,190,1),
+        0 0 32px rgba(255,210,120,0.9);
+      animation: starTwinkle 1.8s ease-in-out infinite alternate;
+    }
+
+    /* 树上的小灯 + 球，模拟空间错落感 */
+    .light {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(255,255,255,0.9);
+      animation: lightBlink 1.5s infinite alternate;
+    }
+
+    .light.red { background: radial-gradient(circle, #ffd5d5 0%, #ff5c5c 60%, #7a1616 100%); }
+    .light.yellow { background: radial-gradient(circle, #fff4bf 0%, #ffd966 60%, #8a5b00 100%); }
+    .light.blue { background: radial-gradient(circle, #d2f1ff 0%, #5cc7ff 60%, #0c4869 100%); }
+    .light.pink { background: radial-gradient(circle, #ffe0f5 0%, #ff7ad9 60%, #8a2361 100%); }
+
+    .light.l1 { top: -135px; left: 32%; animation-delay: 0s; }
+    .light.l2 { top: -145px; left: 63%; animation-delay: 0.4s; }
+    .light.l3 { top: -100px; left: 27%; animation-delay: 0.8s; }
+    .light.l4 { top: -92px; left: 70%; animation-delay: 1.1s; }
+    .light.l5 { top: -52px; left: 35%; animation-delay: 1.4s; }
+    .light.l6 { top: -45px; left: 65%; animation-delay: 1.7s; }
+    .light.l7 { top: -12px; left: 45%; animation-delay: 2.0s; }
+
+    /* 地上的淡淡光晕，增加立体感 */
+    .ground-glow {
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 180px;
+      height: 40px;
+      background: radial-gradient(ellipse at center, rgba(21, 255, 140, 0.4) 0%, rgba(0,0,0,0) 70%);
+      opacity: 0.8;
+      filter: blur(1px);
+    }
+
+    /* 文字区域 */
+    .title {
+      margin-top: 18px;
+      font-size: 22px;
+      letter-spacing: 2px;
+      font-weight: 700;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    }
+
+    .sub {
+      margin-top: 8px;
+      font-size: 14px;
+      opacity: 0.9;
+      line-height: 1.6;
+    }
+
+    .sub span {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.4);
+      backdrop-filter: blur(6px);
+      background: rgba(255,255,255,0.06);
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    /* CTA 按钮 */
+    .cta-wrapper {
+      margin-top: 18px;
+    }
+
+    .cta-btn {
+      display: inline-block;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff4b6a, #ffb347);
+      color: #fff;
+      box-shadow:
+        0 4px 12px rgba(0,0,0,0.45),
+        0 0 12px rgba(255,120,150,0.9);
+      transition: transform 0.15s ease-out, box-shadow 0.15s ease-out, filter 0.15s ease-out;
+      -webkit-tap-highlight-color: rgba(0,0,0,0);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.96) translateY(1px);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+      filter: brightness(0.95);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .cta-btn:hover {
+        transform: translateY(-1px) scale(1.02);
+        box-shadow:
+          0 6px 16px rgba(0,0,0,0.5),
+          0 0 15px rgba(255,160,180,1);
+      }
+    }
+
+    /* 弹窗遮罩 */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease-out;
+    }
+
+    .modal-mask.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      width: 80%;
+      max-width: 320px;
+      background: rgba(9,16,28,0.96);
+      border-radius: 18px;
+      padding: 18px 18px 16px;
+      box-shadow:
+        0 12px 32px rgba(0,0,0,0.8),
+        0 0 18px rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.09);
+      backdrop-filter: blur(14px);
+      text-align: left;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: #aaa;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .wx-id {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px dashed rgba(255,255,255,0.25);
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .wx-id span.code {
+      font-family: "Menlo", "SF Mono", monospace;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-text {
+      margin-top: 8px;
+      font-size: 12px;
+      opacity: 0.85;
+      line-height: 1.6;
+    }
+
+    .modal-footer {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .btn-secondary,
+    .btn-primary {
+      border-radius: 999px;
+      border: none;
+      font-size: 13px;
+      padding: 7px 14px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: rgba(0,0,0,0);
+    }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.06);
+      color: #ddd;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2fd07c, #18a65a);
+      color: #fff;
+      box-shadow: 0 0 10px rgba(40,200,115,0.7);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 16%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.8);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+      z-index: 10;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+
+    @keyframes treeFloat {
+      from {
+        transform: translateY(0) rotateX(6deg);
+      }
+      to {
+        transform: translateY(-6px) rotateX(10deg);
+      }
+    }
+
+    @keyframes starTwinkle {
+      from { transform: translateX(-50%) rotate(15deg) scale(1); opacity: 0.9; }
+      to { transform: translateX(-50%) rotate(15deg) scale(1.12); opacity: 1; }
+    }
+
+    @keyframes lightBlink {
+      from { opacity: 0.4; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1.15); }
+    }
+
+    @media (max-width: 480px) {
+      .tree-wrapper {
+        transform: scale(0.9);
+      }
+      .title {
+        font-size: 18px;
+      }
+      .sub {
+        font-size: 13px;
+      }
+    }
+
+    @media (min-width: 768px) {
+      .tree-wrapper {
+        transform: scale(1.12);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 飘雪画布 -->
+  <canvas id="snowCanvas"></canvas>
+
+  <!-- 微信号弹窗 -->
+  <div id="modalMask" class="modal-mask">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">添加老师微信领取体验课</div>
+        <button class="modal-close" id="modalCloseBtn">×</button>
+      </div>
+      <div class="wx-id">
+        <span>微信号：</span>
+        <span class="code" id="wxCode">C610Note</span>
+      </div>
+      <div class="modal-text">
+        点击“复制微信号”，到微信搜索添加好友<br>
+        也可以长按上方微信号自行复制。
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="modalCancelBtn">稍后再说</button>
+        <button class="btn-primary" id="copyBtn">复制微信号</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="container">
+    <div class="inner">
+      <div class="tree-wrapper">
+        <div class="tree-3d">
+          <div class="layer layer1"></div>
+          <div class="layer layer2"></div>
+          <div class="layer layer3"></div>
+
+          <div class="tree-core"></div>
+          <div class="trunk"></div>
+          <div class="star"></div>
+
+          <div class="light red l1"></div>
+          <div class="light yellow l2"></div>
+          <div class="light blue l3"></div>
+          <div class="light pink l4"></div>
+          <div class="light yellow l5"></div>
+          <div class="light red l6"></div>
+          <div class="light blue l7"></div>
+
+          <div class="ground-glow"></div>
+        </div>
+      </div>
+
+      <div class="title">Merry Christmas 🎄</div>
+      <div class="sub">
+        愿你这个冬天<br>
+        有热饮、有好运，也有被爱包围的感觉。<br>
+        <span>点开这页的人，今年都要顺顺利利 ✨</span>
+      </div>
+
+      <div class="cta-wrapper">
+        <button id="ctaBtn" class="cta-btn">
+          戳我来学体验课
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 弹窗 & 复制微信号逻辑
+    (function () {
+      const modalMask = document.getElementById("modalMask");
+      const ctaBtn = document.getElementById("ctaBtn");
+      const closeBtn = document.getElementById("modalCloseBtn");
+      const cancelBtn = document.getElementById("modalCancelBtn");
+      const copyBtn = document.getElementById("copyBtn");
+      const wxCodeEl = document.getElementById("wxCode");
+      const toast = document.getElementById("toast");
+
+      function showModal() {
+        modalMask.classList.add("show");
+      }
+      function hideModal() {
+        modalMask.classList.remove("show");
+      }
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 1800);
+      }
+
+      ctaBtn.addEventListener("click", showModal);
+      closeBtn.addEventListener("click", hideModal);
+      cancelBtn.addEventListener("click", hideModal);
+
+      modalMask.addEventListener("click", function (e) {
+        if (e.target === modalMask) {
+          hideModal();
+        }
+      });
+
+      copyBtn.addEventListener("click", async function () {
+        const text = wxCodeEl.textContent.trim();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast("已复制微信号，去微信搜索添加吧～");
+          } else {
+            // 兼容部分老设备：选中后提示长按复制
+            const range = document.createRange();
+            range.selectNodeContents(wxCodeEl);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            showToast("已选中微信号，长按选择复制");
+          }
+        } catch (err) {
+          showToast("复制失败，可长按微信号手动复制");
+        }
+      });
+    })();
+
+    // 飘雪动画
+    (function () {
+      const canvas = document.getElementById("snowCanvas");
+      const ctx = canvas.getContext("2d");
+      const flakes = [];
+      const maxFlakes = 170;
+
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+      }
+
+      function createFlake() {
+        const size = Math.random() * 3 + 1;
+        return {
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          r: size,
+          speedY: size * 0.4 + Math.random() * 0.9,
+          speedX: (Math.random() - 0.5) * 0.6,
+          swing: Math.random() * 0.7,
+          angle: Math.random() * Math.PI * 2
+        };
+      }
+
+      function initFlakes() {
+        flakes.length = 0;
+        for (let i = 0; i < maxFlakes; i++) {
+          flakes.push(createFlake());
+        }
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+
+        for (let flake of flakes) {
+          flake.y += flake.speedY;
+          flake.x += flake.speedX + Math.cos(flake.angle) * flake.swing;
+          flake.angle += 0.01;
+
+          if (flake.y > window.innerHeight + 5) {
+            flake.y = -10;
+            flake.x = Math.random() * window.innerWidth;
+          }
+          if (flake.x > window.innerWidth + 5) flake.x = -5;
+          if (flake.x < -5) flake.x = window.innerWidth + 5;
+
+          ctx.beginPath();
+          ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(draw);
+      }
+
+      resizeCanvas();
+      initFlakes();
+      draw();
+
+      window.addEventListener("resize", () => {
+        resizeCanvas();
+        initFlakes();
+      });
+    })();
+  </script>
+</body>
+</html>
